@@ -10,7 +10,7 @@ For each weather station and cutoff hour, predict the air temperature in degrees
 (station_name, cutoff_timestamp_utc) -> air temperature at cutoff + 1 hour
 ```
 
-The source timestamp is Chicago wall-clock time with no time zone written on it. Parse it with `pd.to_datetime()`, localize it with `.dt.tz_localize("America/Chicago", ambiguous="NaT", nonexistent="NaT")`, then convert the accepted values to UTC with `.dt.tz_convert("UTC")` (Lecture 09). Use UTC for the panel, sorting, features, targets, and splits, so one hour always means one elapsed hour.
+The source timestamp is Chicago wall-clock time with no time zone written on it. Parse it, then localize it to `America/Chicago` so ambiguous and nonexistent times become `NaT`. Convert the accepted values to UTC (Lecture 09's "Flag Clock-Change Timestamps" snippet). Use UTC for the panel, sorting, features, targets, and splits, so one hour always means one elapsed hour.
 
 ## Frozen Source
 
@@ -30,8 +30,8 @@ Do not use live downloads or external data.
 - Sort as each checkpoint says. Rows are matched by their key when graded, so the sort order is for you, not the grade.
 - The persistence baseline predicts that the next hour equals the current `air_temperature_c_t` (Lecture 10).
 - MAE is the primary metric. Also report RMSE (the square root of the mean squared error, so it is in °C like MAE) and R2, calculated from unrounded predictions.
-- Choose one regressor from the pinned scikit-learn. Do not add model libraries such as XGBoost.
-- Use an sklearn `Pipeline` whose `ColumnTransformer` applies `OneHotEncoder(handle_unknown="ignore", sparse_output=False)` to `station_name` and `SimpleImputer(strategy="median")` to the numeric predictors (Lecture 10). Fit the pipeline on the fitting rows only.
+- Choose a regressor from the pinned scikit-learn. Use settings that `json.dumps()` can save and that the same regressor accepts after `json.loads()` in Q8.
+- Use an sklearn `Pipeline` whose `ColumnTransformer` one-hot encodes `station_name` and fills the numeric predictors with the training median. Adapt Lecture 10's "A Pipeline with Mixed Columns" snippet. Other preprocessing steps, such as `StandardScaler`, are allowed. Fit the pipeline on the fitting rows only.
 - Set `random_state=217` and `n_jobs=1` when the chosen estimator has those parameters.
 - Do not tune on test results. The model does not need to beat persistence.
 
@@ -63,7 +63,7 @@ target_day_of_year_cos
 
 ## Split Boundaries
 
-Apply the boundaries to the **target time** (cutoff plus one hour). Each boundary is local midnight in `America/Chicago`; compare it with the UTC target times as `pd.Timestamp("2024-01-01", tz="America/Chicago")` (Lecture 10's "Splitting on Target Time" card).
+Apply the boundaries to the **target time** (cutoff plus one hour). Each boundary is local midnight in `America/Chicago`. Compare it with the UTC target times as a time zone aware `pd.Timestamp` (Lecture 09's "Time Zones" card).
 
 | Split | Target local time |
 | --- | --- |
@@ -71,24 +71,26 @@ Apply the boundaries to the **target time** (cutoff plus one hour). Each boundar
 | validation | from `2024-01-01 00:00` up to but not including `2024-07-01 00:00` |
 | test | from `2024-07-01 00:00` up to but not including `2025-01-01 00:00` |
 
-Finish model and feature choices in Q7 without reading any test row, label, prediction, or metric.
+Q6 writes all three partitions. Use training and validation for model and feature choices in Q7. Open the test files for evaluation in Q8.
+
+At each split, the 23:00 local reading supplies the last fitting label and the current temperature for the first midnight forecast. The exercise assumes the reading arrives immediately and model selection and fitting can finish by that same cutoff.
 
 ## Q1: Setup and Exploration
 
 > **Checkpoint: `output/q1_release_audit.csv`**
 > First line `check_name,expected,observed,passed`; 8 lines.
 
-One row for each check, in this order: `release_filename`, `release_sha256`, `release_byte_size`, `row_count`, `column_count`, `column_names`, `source_timezone`. `expected` holds the manifest's value. `observed` holds the value you measure from the CSV file itself: its name, SHA-256, and size in bytes (`path.name`, `hashlib.sha256(path.read_bytes()).hexdigest()`, and `path.stat().st_size`, as in Lecture 05's "Fingerprint the source file" snippet), and the loaded table's rows, columns, and column names. In the `column_names` row, write both lists of names joined with `|` in file order, such as `"|".join(manifest["columns"])`. For `source_timezone`, observe `America/Chicago`, the zone you localize with. `passed` is True when the two agree.
+One row for each check, in this order: `release_filename`, `release_sha256`, `release_byte_size`, `row_count`, `column_count`, `column_names`, `source_timezone`. `expected` holds the manifest's value. `observed` holds the value you measure from the CSV file itself: its name, SHA-256, and size in bytes. Adapt Lecture 05's "Fingerprint the source file" snippet. It also holds the loaded table's rows, columns, and column names. In the `column_names` row, write both lists of names joined with `|` in file order (`str.join`, Lecture 02's "String Methods" card). For `source_timezone`, observe `America/Chicago`, the zone you localize with. `passed` is True when the two agree.
 
 > **Checkpoint: `output/q1_station_coverage.csv`**
 > First line `station_name,expected_hours,observed_hours,missing_hours,coverage_pct,first_timestamp,last_timestamp`; 3 lines.
 
-One row per station. `expected_hours` counts the elapsed UTC hours from local 2022-01-01 00:00 up to local 2025-01-01 00:00. `observed_hours` counts the station's rows whose timestamp localizes without becoming `NaT`. `missing_hours` is the difference, `coverage_pct` is observed over expected times 100, and `first_timestamp` and `last_timestamp` are the station's earliest and latest valid times.
+One row per station. `expected_hours` counts the elapsed UTC hours from local 2022-01-01 00:00 up to local 2025-01-01 00:00. `observed_hours` counts the station's rows whose timestamp localizes without becoming `NaT`. `missing_hours` is the difference, `coverage_pct` is observed over expected times 100, and `first_timestamp` and `last_timestamp` are the station's earliest and latest valid times, written as Chicago or UTC times. Leave `coverage_pct` unrounded.
 
 > **Checkpoint: `output/q1_visualizations.png`**
 > A PNG image.
 
-One figure with at least two labeled panels: the distribution of one ordinary sensor, and a time-series preview for each station (a short slice or a daily summary reads better than every point).
+Use only observations before local 2024-01-01 for both plots. Make one figure with at least two labeled panels showing one sensor's distribution and a time-series preview for each station. A short slice or daily summary reads better than every point. The release audit and station coverage still use the full release.
 
 ## Q2: Data Cleaning
 
@@ -136,7 +138,7 @@ One row per station and sensor column (2 stations times the 13 sensor columns fr
 > **Checkpoint: `output/q3_hourly_panel.csv`**
 > First line `station_name,measurement_timestamp_utc,air_temperature_c,wet_bulb_temperature_c,relative_humidity_pct,rain_intensity_mm_per_hour,interval_rain_mm,total_rain_mm,precipitation_type_code,wind_direction_deg,wind_speed_mps,maximum_wind_speed_mps,barometric_pressure_hpa,solar_radiation_w_m2,battery_voltage_v,source_observed,hour,day_of_week,month`; 2 times the `expected_hours` in your `q1_station_coverage.csv`, plus the header. Sort by `measurement_timestamp_utc`, then `station_name`.
 
-Build every station crossed with every elapsed UTC hour from local 2022-01-01 00:00 up to local 2025-01-01 00:00 (`pd.date_range(..., freq="h", inclusive="left")` and `pd.merge(..., how="cross")`, Lectures 09 and 06), then left-join the cleaned observations onto that grid by station and UTC hour. An hour with no source row keeps every sensor column missing; do not fill it. `source_observed` is True exactly where a cleaned source row exists (`indicator=True`, Lecture 06). `hour`, `day_of_week` (Monday is 0), and `month` come from the row's time converted to `America/Chicago`.
+Build every station crossed with every elapsed UTC hour from local 2022-01-01 00:00 up to local 2025-01-01 00:00 (`pd.date_range(..., freq="h", inclusive="left")` and `pd.merge(..., how="cross")`, Lecture 11 Demo 2, step 2, and Lecture 06), then left-join the cleaned observations onto that grid by station and UTC hour. An hour with no source row keeps every sensor column missing; do not fill it. `source_observed` is True exactly where a cleaned source row exists (`indicator=True`, Lecture 06). `hour`, `day_of_week` (Monday is 0), and `month` come from the row's time converted to `America/Chicago`.
 
 > **Checkpoint: `output/q3_panel_summary.csv`**
 > First line `station_name,expected_hours,observed_hours,missing_hours,gap_runs,longest_gap_hours`; 3 lines.
@@ -153,18 +155,19 @@ Each panel row is a cutoff: `cutoff_timestamp_utc` is its `measurement_timestamp
 | Column | Rule |
 | --- | --- |
 | `target_timestamp_utc` | The cutoff plus one hour |
-| `target_air_temperature_c` | The station's panel air temperature one row later: `shift(-1)` |
+| `target_air_temperature_c` | The station's panel air temperature one row later (a lead, Lecture 09's "Lagged Features" card) |
 | `model_eligible` | True when both the cutoff's and the target's air temperatures are observed |
 | The seven `_t` columns | The panel value at the cutoff, from the column named before `_t` |
-| `wind_direction_sin_t`, `wind_direction_cos_t` | `np.sin` and `np.cos` of `2 * np.pi * wind_direction_deg / 360`, the Lecture 10 cycle formula with a 360-degree cycle |
-| `air_temperature_lag_1h_c`, `_lag_24h_c`, `_lag_168h_c` | Air temperature `shift(1)`, `shift(24)`, and `shift(168)` rows earlier |
-| `air_temperature_mean_past_24h_c` | The mean of the cutoff row and the 23 rows before it, ignoring missing values: `rolling(24, min_periods=1).mean()` with no shift |
+| `wind_direction_sin_t`, `wind_direction_cos_t` | Sine and cosine of the wind direction on a 360-degree cycle (Lecture 10's "Cyclic Time Features" card) |
+| `air_temperature_lag_1h_c`, `_lag_24h_c`, `_lag_168h_c` | Air temperature 1, 24, and 168 rows earlier (a lag, Lecture 09's "Lagged Features" card) |
+| `air_temperature_mean_past_24h_c` | The mean of the cutoff row and the 23 rows before it, ignoring missing values. Use a grouped `rolling` mean with `min_periods=1` and no shift (Lecture 09's "Past-Only Panel Features" card). |
 | `air_temperature_change_1h_c` | `air_temperature_c_t` minus `air_temperature_lag_1h_c` |
-| `target_hour_sin`, `target_hour_cos` | With `hour` the target's `America/Chicago` hour (0 to 23): `np.sin` and `np.cos` of `2 * np.pi * hour / 24` |
-| `target_day_of_year_sin`, `target_day_of_year_cos` | With `dayofyear` the target's `America/Chicago` day of the year (1 to 366): `np.sin` and `np.cos` of `2 * np.pi * (dayofyear - 1) / 366`, with 366 every year |
+| `target_hour_sin`, `target_hour_cos` | Sine and cosine of the target's `America/Chicago` hour (0 to 23) on a 24-hour cycle |
+| `target_day_of_year_sin`, `target_day_of_year_cos` | Sine and cosine of the target's `America/Chicago` day of the year minus 1, on a 366-day cycle every year |
 | `row_id` | The lowercase station name with each run of spaces replaced by `_`, then `_`, then the cutoff's UTC hour as `YYYYMMDDHH`, such as `oak_street_weather_station_2024070105` |
 
 Keep ineligible rows in this file. Modeling in Q6 uses only the eligible ones, and the pipeline's imputer fills their missing predictors.
+At the cutoff, the current temperature determines whether persistence can forecast. The next-hour reading determines afterward whether either forecast can be scored.
 
 > **Checkpoint: `output/q4_feature_manifest.csv`**
 > First line `feature_name,source,earliest_offset_hours,latest_offset_hours,role`; 20 lines, one per fixed predictor.
@@ -183,7 +186,7 @@ One row per station and target local year and month, summarizing `target_air_tem
 > **Checkpoint: `output/q5_correlations.csv`**
 > First line `feature,air_temperature_c_t,relative_humidity_pct_t,interval_rain_mm_t,wind_speed_mps_t,maximum_wind_speed_mps_t,barometric_pressure_hpa_t,solar_radiation_w_m2_t`; 8 lines.
 
-The Pearson correlation matrix of those seven predictors, `training_rows[columns].corr()` (Lecture 07), saved with its row labels as the first column: `to_csv(path, index=True, index_label="feature")`.
+The Pearson correlation matrix of those seven predictors (`.corr()`, Lecture 07). Save it with its row labels in a first column named `feature` (Lecture 07's "pandas Plotting and Correlation" card).
 
 > **Checkpoint: `output/q5_patterns.png`**
 > A PNG image.
@@ -205,11 +208,11 @@ Sort each split by `target_timestamp_utc`, then `station_name`, and save X and y
 > **Checkpoint: `output/q6_split_summary.csv`**
 > First line `split,n_rows,target_start,target_end,n_features`; 4 lines (`train`, `validation`, `test`).
 
-`n_rows` counts the split's rows, `target_start` and `target_end` are its earliest and latest `target_timestamp_utc`, and `n_features` counts all 19 fixed predictors, including `station_name`.
+`n_rows` counts the split's rows, `target_start` and `target_end` are its earliest and latest `target_timestamp_utc`, written as UTC times, and `n_features` counts all 19 fixed predictors, including `station_name`.
 
 ## Q7: Modeling
 
-Fit candidates on the training rows and use the validation rows to freeze one final pipeline. Do not open any test file in this phase. [Lecture 10](https://github.com/christopherseaman/datasci_217/blob/main/10/README.md) and its [Demo 2](https://github.com/christopherseaman/datasci_217/blob/main/10/demo/demo2_sklearn_prediction.md) show the pipeline and validation pattern.
+Fit at least two candidates on the training rows, display each candidate's validation MAE beside persistence, and use the validation rows to freeze one final pipeline. Do not open any test file in this phase. [Lecture 10](https://github.com/christopherseaman/datasci_217/blob/main/10/README.md) and its [Demo 2](https://github.com/christopherseaman/datasci_217/blob/main/10/demo/demo2_sklearn_prediction.md) show the pipeline and validation pattern.
 
 > **Checkpoint: `output/q7_validation_predictions.csv`**
 > First line `row_id,station_name,target_timestamp_utc,actual,persistence_prediction,model_prediction`; the same line count as `q6_X_validation.csv`.
@@ -227,7 +230,7 @@ One row: the module you imported the regressor from and its class name (`sklearn
 > **Checkpoint: `output/q7_permutation_importance.csv`**
 > First line `feature,mean_mae_increase,std_mae_increase`; 20 lines, one per fixed predictor.
 
-Run `permutation_importance(pipeline, X_validation, y_validation, scoring="neg_mean_absolute_error", n_repeats=10, random_state=217)` on the fitted pipeline (Lecture 10). Save `importances_mean` as `mean_mae_increase` and `importances_std` as `std_mae_increase`. With this scorer, a positive value means shuffling that feature increased MAE.
+Run `permutation_importance` on the fitted pipeline with the validation predictors and target (Lecture 11 Demo 4, step 4). Use `scoring="neg_mean_absolute_error"`, `n_repeats=10`, and `random_state=217`. Save `importances_mean` as `mean_mae_increase` and `importances_std` as `std_mae_increase`. With this scorer, a positive value means shuffling that feature increased MAE.
 
 ## Q8: Results
 
@@ -247,7 +250,7 @@ Keep the Q7 choice: build the same regressor with the parameters in `q7_model_sp
 > **Checkpoint: `output/q8_final_visualizations.png`**
 > A PNG image.
 
-One multi-panel figure: a validation comparison of the baseline and the model, a test actual-versus-predicted view, and residual diagnostics.
+One multi-panel figure: a validation comparison of the baseline and the model, a test actual-versus-predicted view, and error by test month. The third view shows both forecasts' mean absolute error for each Chicago calendar month, July through December 2024.
 
 ## Q9: Writeup
 

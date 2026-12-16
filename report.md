@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-[State the release period, forecast grain, selected sklearn regressor, and one test result.]
+[Which forecast had the lower test MAE, and by how many degrees Celsius? Name the selected regressor, the release period, and what one forecast represents.]
 
 ## Data and Cleaning
 
@@ -22,7 +22,7 @@
 
 ## Model Results
 
-[Replace the four metric rows below with the two Q7 validation rows and two Q8 test rows; keep this six-column layout.]
+[Replace the four metric rows below with the two Q7 validation rows and two Q8 test rows; keep this six-column layout. Then delete this line.]
 
 | Evaluation set | Model | MAE | RMSE | R2 | n |
 |---|---|---:|---:|---:|---:|
@@ -31,7 +31,7 @@
 | Test | persistence_baseline | [value] | [value] | [value] | [value] |
 | Test | student_model | [value] | [value] | [value] | [value] |
 
-[Compare the model with persistence and note any station-level difference without tuning on test results.]
+[Compare both forecasts on validation using the table. Compare them again on test, then use the station results to say where the test finding holds. Use the third view of your Q8 figure to say whether it holds in every test month.]
 
 ![Final model results](output/q8_final_visualizations.png)
 

@@ -64,7 +64,7 @@ FEATURE_COLUMNS = [
 
 ## 4.3 Feature Manifest
 
-Write one row per fixed predictor. The offsets are the earliest and latest hour the feature reads, relative to the cutoff: 0 is the cutoff hour and -1 the hour before, so `latest_offset_hours` is never above 0. `station_name` and the target calendar features read no earlier hour, so theirs are 0 and 0. `role` is `categorical` for `station_name` and `numeric` for the rest. `source` is your own short description of what the feature reads.
+Write one row per fixed predictor. The offsets are the earliest and latest hour the feature reads, relative to the cutoff: 0 is the cutoff hour and -1 the hour before, so `latest_offset_hours` is never above 0. `station_name` and the target calendar features read no earlier hour, so theirs are 0 and 0. `role` is `categorical` for `station_name` and `numeric` for the rest. `source` is your own short description of what the feature reads. Lecture 11 Demo 2, step 5 builds the same kind of manifest.
 
 ```python
 MANIFEST_COLUMNS = [
@@ -84,6 +84,7 @@ Show that your features mean what they say: print one station's rows around a ga
 
 ```python
 # TODO: Print a few rows that show one exact lag, one exact next-hour target, and the manifest offsets.
+# TODO: Assert that row_id is unique and every manifest latest_offset_hours is at most 0.
 ```
 
 ## Check Your Work

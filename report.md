@@ -2,27 +2,27 @@
 
 ## Executive Summary
 
-[Which forecast had the lower test MAE, and by how many degrees Celsius? Name the selected regressor, the release period, and what one forecast represents.]
+[Which forecast had lower test MAE, and by how many degrees Celsius? Identify the model, stations and period your answer covers.]
 
 ## Data and Cleaning
 
-[Summarize the release audit, station coverage, timestamp handling, and range-rule effects.]
+[Summarize the audit and station coverage. What evidence shows that cleaning preserved usable readings and distinguished them from gaps?]
 
 ![Release exploration](output/q1_visualizations.png)
 
 ## Patterns
 
-[Report one or two training-only monthly or local-hour patterns.]
+[Report a training pattern with numbers from Q5. What does one correlation tell you, and what remains uncertain?]
 
 ![Training patterns](output/q5_patterns.png)
 
 ## Forecast Design
 
-[Describe the exact next-hour target, persistence baseline, past-only features, pipeline preprocessing, and chronological splits.]
+[Describe what each forecast could use at the cutoff. How did your split and preprocessing keep future information out of the comparison?]
 
 ## Model Results
 
-[Replace the four metric rows below with the two Q7 validation rows and two Q8 test rows; keep this six-column layout. Then delete this line.]
+[Replace the table with the four rows from Q9. Delete this prompt.]
 
 | Evaluation set | Model | MAE | RMSE | R2 | n |
 |---|---|---:|---:|---:|---:|
@@ -31,10 +31,10 @@
 | Test | persistence_baseline | [value] | [value] | [value] | [value] |
 | Test | student_model | [value] | [value] | [value] | [value] |
 
-[Compare both forecasts on validation using the table. Compare them again on test, then use the station results to say where the test finding holds. Use the third view of your Q8 figure to say whether it holds in every test month.]
+[Compare the forecasts on validation and test using your numbers. Where does the overall test result hold across stations and months?]
 
 ![Final model results](output/q8_final_visualizations.png)
 
 ## Limitations
 
-[Give concrete limitations tied to the two-station release, sensor missingness, predictors, chronological evaluation, or deployment assumptions.]
+[Give a specific limitation of the data or evaluation. How does it narrow your conclusion?]
